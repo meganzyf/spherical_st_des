@@ -59,7 +59,7 @@ The native spherical runner also accepts DES-Y6-format HDF5 shear mocks, as do t
 
 ## 3. Write and submit a Slurm job
 
-The supplied [job scripts](job_scripts/) show the launch pattern. Several have paths, allocations, or queue-size checks specific to the original NG campaign. For a new dataset, save the following as `job_scripts/run_my_st.sh` and submit from the repository root with your Python environment active. Adjust resources after timing a pilot.
+For a new dataset, save the following as `job_scripts/run_my_st.sh` and submit from the repository root with your Python environment active. Adjust resources after timing a pilot.
 
 ```bash
 #!/bin/bash
