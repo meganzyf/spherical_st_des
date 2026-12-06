@@ -1,0 +1,28 @@
+# CPU environment for graph, spherical, and flat ST and the null tests.
+# Run from the repository root to use the bundled deepsphere, pywph, and somapy.
+# GPU extensions use a CUDA-compatible CuPy (graph) or JAX (flat and spherical).
+# Spherical JAX also needs pixell and DUCC builds with matching XLA handlers.
+
+name: spherical-st
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - pandas
+  - astropy
+  - healpy
+  - pixell=0.32.7
+  - ducc0=0.41.0
+  - h5py
+  - pyyaml
+  - matplotlib-base
+  - psutil
+  - pytorch-cpu
+  - git
+  - pip
+  - pip:
+      # This PyGSP revision supplies the spherical graph classes used by DeepSphere.
+      - "PyGSP @ git+https://github.com/Droxef/pygsp.git@c69398b10fee3b5d834c488052330b48ecede2c8"

@@ -1,0 +1,51 @@
+# WPH patch geometry and native HEALPix pooling for the matched NG comparison.
+# Put the flat runner beside your existing DUCC runner, or change this path.
+reference_runner: /global/homes/m/mzhao2/spherical_st_des/run_st_DES_crossbin_ducc.py
+out_dir: /pscratch/sd/m/mzhao2/spherical_st_des/flat_st_ng_matched
+master_queue_csv: /global/homes/m/mzhao2/spherical_st_des/queues/ng_run_queue.csv
+# The matched output directory is for NG realizations.
+use_des_y6_mocks: false
+ng_survey: des_decade
+temp_folder: /pscratch/sd/m/mzhao2/spherical_st_des/_flat_st_matched_temp
+cleanup_temp: true
+tomo_workers: 4
+shard_id: null
+n_shards: null
+start_index: 0
+max_runs: null
+
+nside: 1024
+tomo_bins: [0, 1, 2, 3]
+harmonic_lmax: null
+N: 3
+J_min: 7
+lmax_trunc: true
+niter: 3
+crossbin_mode: mean
+input_ordering: RING
+zero_outside_mask: true
+match_input_bandlimit: true
+
+# numpy runs on CPU. For GPU use jax, jax_platform: gpu, x64: true.
+backend: numpy
+jax_platform: gpu
+jax_device_index: 0
+jax_enable_x64: true
+
+# Same centers, angular resolution and power-of-two patch size as cut_patches.
+patch_nside: 8
+patch_size: 256
+patch_pixel_arcmin: null
+patch_threshold: 0.3
+patch_input_mode: cell
+patch_pad_fraction: 0.0
+patch_refinement: 2
+modulus_refinement: 2
+projection: alm
+pooling: healpix
+radial_shift: 0.5
+
+use_queue_output_paths: false
+queue_output_token: cl+graphst
+output_token: cl+flatst
+validate_existing_outputs: true

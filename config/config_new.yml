@@ -1,0 +1,161 @@
+# Local NG measurement snapshot. Algorithm settings follow the copied live source.
+# =============================================================================
+# run_st_DES_crossbin_graph.py -- run configuration
+# =============================================================================
+# Every key here matches an entry of `_DEFAULT_RUN_CONFIG`; omitted keys keep
+# their default. Unknown keys are a hard error. Only `out_dir` is required.
+#
+#   python run_st_DES_crossbin_graph_new.py --config config/config_new.yml
+#
+# -----------------------------------------------------------------------------
+# Output / job control
+# -----------------------------------------------------------------------------
+out_dir: /pscratch/sd/m/mzhao2/spherical_st_des/graph_st_ng
+temp_folder: /pscratch/sd/m/mzhao2/spherical_st_des/_graph_st_temp
+# true  -> original DES-Y6 HDF5 shear-map preprocessing branch
+# false -> directly load the RING-order kappa .npy maps written by NG.py
+use_des_y6_mocks: false
+
+# Both branches use the same CSV schema consumed by load_master_run_queue().
+# For the NG branch, set this to the CSV written by build_run_queue_ng().
+master_queue_csv: /global/homes/m/mzhao2/spherical_st_des/queues/ng_run_queue.csv
+
+# Used only when use_des_y6_mocks is false. NG.py currently writes both
+# des_decade and euclid products; select the survey to load here.
+ng_survey: des_decade
+
+# null -> inferred from SLURM_ARRAY_TASK_ID / SLURM_ARRAY_TASK_COUNT.
+shard_id: null
+n_shards: null # set to null when running just one job(on an exclusive node)
+total_max_runs: null
+max_runs: null
+start_index: 0
+
+tomo_workers: 4
+equi_workers: 4          # unused by graph ST; kept for CLI compatibility
+st_batch_size: 1
+batch_per_device: 1      # unused by graph ST; kept for CLI compatibility
+
+# -----------------------------------------------------------------------------
+# Compute backend
+# -----------------------------------------------------------------------------
+# backend: cpu -> NumPy + SciPy CSR. The reference path and the permanent
+#                 scientific regression baseline.
+# backend: gpu -> CuPy + cupyx.scipy.sparse CSR. Requires a working CuPy; the
+#                 bank is moved to the device once in main() via
+#                 prepare_graph_bank_backend, never per mock.
+backend: gpu
+gpu_device: 0
+
+# Share one Chebyshev basis sweep {T_k(L) x} across every filter acting on the
+# same input map. Same recurrence, same per-filter accumulation order, so on
+# CPU this is bit-for-bit identical to shared_recurrence: false.
+#
+#   first order : 6+10+16+25+38+55+45 = 195 -> 55 matvecs/field
+#   S4 (j_out>=j_in):
+#       legacy  = 1*6+2*10+3*16+4*25+5*38+6*55 = 694
+#       shared  = 6*55 = 330 matvecs/field
+#   total       : 889 -> 385 per field, i.e. ~8890 -> ~3850 per mock
+#
+# Set false to reproduce the legacy per-filter recurrence exactly
+shared_recurrence: true
+
+# CPU cross-bin batching. False (per-pair loop) measured ~21% faster on the
+# real nside=1024 graph: the batched 10-column matmul cost ~0.884s vs ~0.070s
+# for one column, i.e. worse than batching giving zero benefit.
+batch_crossbin_pairs: false
+
+# GPU cross-bin batching.
+# Tested on the production nside=1024, 10-pair configuration on an
+# NVIDIA A100-SXM4-40GB. The cached-bank multi-mock benchmark completed
+# without OOM and gave ~5.25 s steady-state graph-ST time per mock.
+gpu_batch_crossbin_pairs: true
+
+# Keep intermediate device maps resident instead of returning blocks to the
+# CuPy pool between groups. At nside=1024 one float32 map is ~48 MiB; the
+# inclusive default has 21 cascade maps (~1.0 GiB), comfortable on an A100.
+gpu_keep_intermediates: true
+
+# -----------------------------------------------------------------------------
+# Graph geometry
+# -----------------------------------------------------------------------------
+nside: 1024
+nest: true
+tomo_bins: [0,1,2,3]
+lap_type: normalized
+# Graph construction is fixed to the explicit HEALPix weight-matrix path.
+indexes: null
+use_4: false
+std: null
+full: false
+
+# -----------------------------------------------------------------------------
+# Chebyshev approximation
+# -----------------------------------------------------------------------------
+dtype: float32
+
+# Either one int broadcast to every filter, or a list ordered
+# [psi_j0, ..., psi_jN, lowpass] of length n_scales + 1 (include_lowpass: true),
+# or a path to a .npy file holding either. 
+cheb_order: [6, 10, 16, 25, 38, 55, 45] # this came from a separate cheb order test
+
+#cache graph bank dir
+cache_dir: /pscratch/sd/m/mzhao2/spherical_st_des/graph_cache_nside1024
+# Safety factor on the eigsh-estimated spectral radius. NOTE bank.lmax (~2.0-2.1,
+# the graph Laplacian spectral radius) is NOT the lmax=2000 spherical-harmonic
+# bandlimit used for Cl binning; confusing them destroys the filter approximation.
+lmax_safety: 1.02
+cheb_scale: 1.0
+cheb_n_quad: null
+
+# -----------------------------------------------------------------------------
+# Gaussian-in-lambda wavelet bank
+# -----------------------------------------------------------------------------
+#   psi_j(lam) = exp(-(lam - xi_j)^2 / (2 sigma_j^2))
+#                - exp(-xi_j^2 / (2 sigma_j^2)) * exp(-lam^2 / (2 sigma_j^2))
+#   phi(lam)   = exp(-lam^2 / (2 sigma_{J-1}^2))
+#   xi_j       = gauss_xi0 * bank_lmax / gauss_base^j
+#   sigma_j    = gauss_width_ratio * xi_j
+# Bands are placed as fractions of the graph spectral radius, so no ell<->lambda
+# calibration is needed. These values give LP admissibility delta ~ 0.375.
+J_min: 0
+J_max: 5
+gauss_base: 2.0
+gauss_width_ratio: 0.60
+gauss_xi0: 0.85
+include_lowpass: true
+
+# -----------------------------------------------------------------------------
+# Input preprocessing (host side, before any GPU transfer)
+# -----------------------------------------------------------------------------
+# Preserve the original kappa mean and amplitude. Only masked/non-finite
+# pixels are replaced before the map is reordered for graph operations.
+input_ordering: RING
+fill_value: 0.0
+crossbin_mode: mean      # 0.5 * (kappa_i + kappa_j) for i != j
+
+# -----------------------------------------------------------------------------
+# Statistics
+# -----------------------------------------------------------------------------
+compute_s1: true
+compute_s2: true
+compute_second_order: true    # master switch for S3 and S4
+compute_s3: true
+compute_s4: true
+
+# Scale-pair rule. Larger j == coarser == lower frequency in this bank, so
+# Cheng's |lambda| >= |lambda'| maps to j2 >= j1. Equality is retained by
+# default for both S3 and S4.
+second_order_rule: "j2>=j1"
+s3_rule: null                 # null -> second_order_rule
+s4_pair_rule: null            # null -> second_order_rule
+
+# Mousset delta-j restriction: drop pairs/triplets spanning more than delta_j
+# octaves. 
+# null -> no restriction. Main lever on coefficient count (~J^2 for S3,
+# ~J^3 for S4).
+delta_j: null
+
+# false -> raw product average Ave(XY), matching Cheng et al. eqs. 18-19.
+# true  -> Cov[X,Y] = <XY> - <X><Y>.
+cov_subtract_mean: false

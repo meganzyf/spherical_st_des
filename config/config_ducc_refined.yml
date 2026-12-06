@@ -1,0 +1,41 @@
+# Local NG measurement snapshot. Algorithm settings follow the copied live source.
+out_dir: /pscratch/sd/m/mzhao2/spherical_st_des/spherical_st_ng_refined_matched
+master_queue_csv: /global/homes/m/mzhao2/spherical_st_des/queues/ng_run_queue.csv
+
+# true: original DES-Y6 HDF5 preprocessing; false: direct NG.py kappa maps.
+use_des_y6_mocks: false
+ng_survey: des_decade
+
+shard_id: null
+n_shards: null
+max_runs: null
+start_index: 0
+
+temp_folder: /pscratch/sd/m/mzhao2/spherical_st_des/_spherical_st_refined_matched_temp
+cleanup_temp: True
+tomo_workers: 4
+
+nside: 1024
+tomo_bins: [0, 1, 2, 3]
+
+harmonic_lmax: null   # 3*nside - 1 = 3071
+N: 3
+J_min: 7
+cut: false
+lmax_trunc: true
+niter: 3
+
+backend: jax
+jax_platform: gpu
+jax_device_index: 0
+jax_enable_x64: true
+jax_batch_size: 2
+
+crossbin_mode: mean
+input_ordering: RING
+zero_outside_mask: true
+matched_flat_config: config_flat.yml
+
+use_queue_output_paths: false
+queue_output_token: cl+graphst
+output_token: cl+sphst
