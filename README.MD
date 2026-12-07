@@ -2,6 +2,62 @@
 
 Run graph, spherical, and flat-sky scattering transforms (ST) from the repository root. Use a Python environment with the runners' dependencies (sample conda environment yaml file uploaded), including NumPy, SciPy, healpy, PyYAML, h5py, PyGSP, PyTorch, pixell, and DUCC. The examples below use CPU backends.
 
+## The three scattering statistics
+
+For each tomographic pair, the runners scatter one convergence field $f$. Auto pairs use their original map. Cross pairs average the two convergence maps before applying the nonlinear transform.
+
+### Spherical ST (Sph-ST)
+
+Sph-ST transforms the HEALPix map to spherical harmonics and applies the directional wavelets of Mousset et al. The radial window is $\kappa_\ell^j$ and the directionality factor is $\zeta_{\ell m}$. [Mousset et al. (2024)](https://arxiv.org/abs/2407.07007)
+
+$$
+\Psi^j_{\ell m}=\sqrt{\frac{2\ell+1}{8\pi^2}}\,\kappa_\ell^j\zeta_{\ell m}.
+$$
+
+The reference setup uses $\mathrm{NSIDE}=1024$, $\ell_{\max}=3071$, and six dyadic scales ($\lambda=2$, $j=7,\ldots,12$). The real wavelets have even azimuthal modes and bandlimit $N=3$, with five sampled orientations.
+
+Write $W_\alpha=f\star\Psi_\alpha$ for the signed wavelet field at scale and orientation $\alpha$, and $Y_{\alpha\to\beta}=|W_\alpha|\star\Psi_\beta$ for its modulus filtered at a coarser scale $\beta$. The four saved blocks use weighted spatial averages $\langle\cdot\rangle$.
+
+$$
+\begin{aligned}
+S_1(\alpha)&=\langle |W_\alpha|\rangle, &
+P_{00}(\alpha)&=\langle W_\alpha^2\rangle,\\
+C_{01}(\alpha,\beta)&=4\pi\langle Y_{\alpha\to\beta}W_\beta\rangle, &
+C_{11}(\alpha,\alpha',\beta)&=4\pi\langle Y_{\alpha\to\beta}Y_{\alpha'\to\beta}\rangle.
+\end{aligned}
+$$
+
+### Graph ST
+
+Graph ST filters the HEALPix map with the normalized graph Laplacian $L$. Each band has $h_j(L)=\psi_j(L)$ and the low-pass filter is $h_{\mathrm{low}}(L)=\phi(L)$. The band centers and widths are set from the Laplacian spectral bound $\lambda_{\max}$. Defaults are $J_{\min}=0$, $J_{\max}=5$, $b=2$, $\xi_0=0.85$, and $r=0.6$.
+
+$$
+\begin{aligned}
+\xi_j&=\xi_0\lambda_{\max}/b^{j-J_{\min}}, & \sigma_j&=r\xi_j,\\
+d_j&=\exp[-\xi_j^2/(2\sigma_j^2)], &
+\psi_j(\lambda)&=\exp[-(\lambda-\xi_j)^2/(2\sigma_j^2)]-d_j\exp[-\lambda^2/(2\sigma_j^2)],\\
+\phi(\lambda)&=\exp[-\lambda^2/(2\sigma_{J_{\max}}^2)].
+\end{aligned}
+$$
+
+The subtraction gives $\psi_j(0)=0$. Rather than diagonalizing $L$, the runner applies $W_j f=\psi_j(L)f\approx\sum_{k=0}^{K_j}c_{jk}T_k(\widetilde L)f$, where $\widetilde L$ is the rescaled Laplacian and the filter bank stores the Chebyshev coefficients $c_{jk}$.
+
+Let $Z=\phi(L)f$, $U_j=W_jf$, and $Y_{j_{\mathrm{in}},j_{\mathrm{out}}}=\psi_{j_{\mathrm{out}}}(L)|U_{j_{\mathrm{in}}}|$. The five blocks average over the observed pixels.
+
+| Block | Definition |
+| --- | --- |
+| $S_0$ | Low-pass mean and power, $[\langle Z\rangle,\langle Z^2\rangle]$ |
+| $S_1(j)$ | Mean wavelet modulus, $\langle \lvert U_j\rvert\rangle$ |
+| $S_2(j)$ | Wavelet power, $\langle U_j^2\rangle$ |
+| $S_3(j_a,j_b)$ | Amplitude–signed-field correlation, $\Gamma(\lvert U_{j_a}\rvert,U_{j_b})$ |
+| $S_4(j_a,j_b,j_{\mathrm{out}})$ | Correlation of cascades with a common output scale, $\Gamma(Y_{j_a,j_{\mathrm{out}}},Y_{j_b,j_{\mathrm{out}}})$ |
+
+The production config uses raw products $\Gamma(X,Y)=\langle XY\rangle$. Set `cov_subtract_mean: true` for centered covariance $\Gamma(X,Y)=\langle XY\rangle-\langle X\rangle\langle Y\rangle$. In the graph convention, larger $j$ is coarser. The production selection includes $j_a\le j_b$ for $S_3$ and $j_a\le j_b\le j_{\mathrm{out}}$ for $S_4$.
+
+### Flat ST
+
+Flat ST uses the small-angle limit of the Sph-ST wavelets on gnomonic FFT patches and saves the same four blocks. The `run_flat_st_null_gpu_full.sh` setup measures $j=9,10,11$ with five orientations. It selects `nside=8` cells with projected coverage above 0.3, synthesizes the band-limited input directly on a 512×512 grid over the native 256×256 WPH patch extent, and gates it to the owning cell. It uses periodic FFTs without padding and 2× refinement before the modulus. Final averages use equal solid-angle weights on observed native HEALPix pixels across the accepted cells.
+
 ## 1. Prepare the maps and make a queue
 
 Use one directory per realization. The existing queue builder recognizes names of the form `<simulation>_r<rotation>_n<noise_id>`. For survey `mysurvey` and four tomographic bins, use:
