@@ -1,0 +1,38 @@
+# Explicit historical NG analysis. Change of roots/prior/recipe requires a new output_root.
+queue_csv: queues/ng_run_queue.csv
+parameters_csv: queues/cosmology_parameters.csv
+heldout_csv: queues/heldout_cosmologies.csv
+measurement_roots:
+  graph: /pscratch/sd/m/mzhao2/graph_st_ng
+  sph: /pscratch/sd/m/mzhao2/spherical_st_ng
+  flat: /pscratch/sd/m/mzhao2/spherical_st_des/flat_st_ng_null_j7_12_cpu
+output_root: /pscratch/sd/m/mzhao2/spherical_st_des/inference_ng_j7_12
+parameter_names: [Omega_m, S8, w0]
+# Wide prior used in NG_mocks_sbi_new.ipynb; calibration remains unverified.
+prior:
+  name: ng_new_prior
+  low: [0.15, 0.50, -1.0]
+  high: [0.50, 1.00, -0.5]
+split_seed: 42
+compressor_train_frac: 0.70
+compressor_val_frac: 0.15
+sbi_train_frac: 0.70
+sbi_val_frac: 0.15
+compression:
+  graph: {ridge: 0.000001, use_sigma8: true}
+  sph:
+    ridge: 0.000001
+    use_sigma8: true
+    pca: {C01: 200, C11: 200}
+  flat: {ridge: 0.1, use_sigma8: true, pca_c11: 100}
+nle_seed: 42
+nle_device: cuda
+diagnostics:
+  seeds: [1234, 5678]
+  num_samples: 5000
+  num_chains: 8
+  warmup_steps: 1000
+posterior:
+  seed: 1234
+  num_samples: 5000
+  sample_params: {num_chains: 8, burn_in: 1000, thin: 1}

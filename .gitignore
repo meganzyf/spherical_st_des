@@ -1,5 +1,6 @@
 
-/docs/
+/docs/*
+!/docs/INFERENCE_PIPELINE.md
 /job_scripts/
 /flat_st_testing/
 /pipeline_manifest.json

@@ -142,3 +142,7 @@ sbatch -A YOUR_ACCOUNT job_scripts/run_my_st.sh run_st_DES_crossbin_flat.py conf
 ```
 
 Check the per-task logs and the saved `graph_st`, `spherical_st`, or `flat_st` arrays, including their `pair_index`. Graph and spherical files also contain `cl`. See [data formats](docs/DATA_FORMATS.md) for the layouts. For production, reset `max_runs: null`, leave `shard_id` and `n_shards` null, and add a contiguous array such as `--array=0-15` to each submission so the runners divide the queue across tasks.
+
+## Compression and SBI
+
+The NG j=7–12 inference run, stage commands, historical n0/n1 split, and footprint caveats are documented in [docs/INFERENCE_PIPELINE.md](docs/INFERENCE_PIPELINE.md).
