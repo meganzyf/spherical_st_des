@@ -1,5 +1,17 @@
 # Scattering Transform measurements
 
+## Table of contents
+
+- [The three scattering statistics](#the-three-scattering-statistics)
+  - [Spherical ST (Sph-ST)](#spherical-st-sph-st)
+  - [Graph ST](#graph-st)
+  - [Flat ST](#flat-st)
+- [Prepare the maps and make a queue](#1-prepare-the-maps-and-make-a-queue)
+- [Make a YAML file per measurement](#2-make-a-yaml-file-per-measurement)
+- [Write and submit a Slurm job](#3-write-and-submit-a-slurm-job)
+- [Data compression](#data-compression)
+- [SBI training](#sbi-training)
+
 Run graph, spherical, and flat-sky scattering transforms (ST) from the repository root. Use a Python environment with the runners' dependencies (sample conda environment yaml file uploaded), including NumPy, SciPy, healpy, PyYAML, h5py, PyGSP, PyTorch, pixell, and DUCC. The examples below use CPU backends.
 
 ## The three scattering statistics
@@ -143,6 +155,14 @@ sbatch -A YOUR_ACCOUNT job_scripts/run_my_st.sh run_st_DES_crossbin_flat.py conf
 
 Check the per-task logs and the saved `graph_st`, `spherical_st`, or `flat_st` arrays, including their `pair_index`. Graph and spherical files also contain `cl`. See [data formats](docs/DATA_FORMATS.md) for the layouts. For production, reset `max_runs: null`, leave `shard_id` and `n_shards` null, and add a contiguous array such as `--array=0-15` to each submission so the runners divide the queue across tasks.
 
-## Compression and SBI
+## Data compression
 
-The NG j=7–12 inference run, stage commands, historical n0/n1 split, and footprint caveats are documented in [docs/INFERENCE_PIPELINE.md](docs/INFERENCE_PIPELINE.md).
+First, inventory the graph, spherical, and flat measurement files and verify their data-vector shapes, tomographic pair order, scale choices, and saved pooling footprints. The current NG analysis uses the existing graph and spherical outputs and the j=7–12 flat outputs once that campaign is complete. Freeze the parameter order, prior, and cosmology-group splits before fitting; held-out cosmologies must stay outside both compressor fitting and SBI training.
+
+Fit and select compressors using the historical n0 pool. Fit scaling, feature selection, PCA, and CCA only on compressor training rows, tune on its validation rows, and apply the frozen transformations to all later data. Compress each ST statistic independently; Cl has its own CCA fitted from graph measurement files. Concatenate the compressed blocks for joint summaries, and save the models and data identities with each result. The compression benchmark is currently a placeholder and does not select a method.
+
+## SBI training
+
+Prepare SBI datasets by applying those frozen compressors to the disjoint n1 pool, then check that cosmology, rotation, noise, and parameter order match across statistics. Keep all realizations of each validation or held-out cosmology together, and report the raw and in-prior counts. Train and validate NLE ensembles for Cl, each ST statistic, and their joint summaries.
+
+Review validation results and diagnose MCMC chains for each NDE target separately before sampling held-out observations. Report constraints from matched posterior draws using full 68% widths, two-dimensional marginalized covariance figures of merit, and paired comparisons across cosmologies. Interpret the historical n0/n1 split with its shared simulated signals, the distinct spherical and flat pooling footprints, and the limited j=7–12 numerical validation in view. See the [inference workflow guide](docs/INFERENCE_PIPELINE.md) for the detailed run procedure and scientific caveats.
